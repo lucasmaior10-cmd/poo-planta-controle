@@ -129,12 +129,18 @@ class NotificadorEmail(IAlarmeObserver):
             msg["From"] = self._remetente
             msg["To"] = self._destinatario
             msg.set_content(corpo)
-            with smtplib.SMTP(self._smtp_host, self._smtp_porta, timeout=10) as servidor:
-                servidor.ehlo()
-                servidor.starttls()
-                if self._smtp_usuario and self._smtp_senha:
-                    servidor.login(self._smtp_usuario, self._smtp_senha)
-                servidor.send_message(msg)
+            if self._smtp_porta == 465:
+                with smtplib.SMTP_SSL(self._smtp_host, self._smtp_porta, timeout=10) as servidor:
+                    if self._smtp_usuario and self._smtp_senha:
+                        servidor.login(self._smtp_usuario, self._smtp_senha)
+                    servidor.send_message(msg)
+            else:
+                with smtplib.SMTP(self._smtp_host, self._smtp_porta, timeout=10) as servidor:
+                    servidor.ehlo()
+                    servidor.starttls()
+                    if self._smtp_usuario and self._smtp_senha:
+                        servidor.login(self._smtp_usuario, self._smtp_senha)
+                    servidor.send_message(msg)
         except Exception as exc:  # pragma: no cover — falhas SMTP são externas
             # Falha no envio nunca deve derrubar a interface
             self._gravar_mock(f"[ERRO SMTP] {assunto}", f"Erro: {exc}\n\n{corpo}")

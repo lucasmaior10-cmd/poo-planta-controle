@@ -147,16 +147,17 @@ class RepositorioHistorico:
         except sqlite3.Error:
             return []
 
-    def obter_sessao_atual(self, limite: int = 200) -> List[RegistroHistorico]:
-        """Retorna os registros da sessão mais recente, ordenados cronologicamente."""
+    def obter_sessao_atual(self, limite: int = 200, sessao: Optional[str] = None) -> List[RegistroHistorico]:
+        """Retorna os registros da sessão informada (ou mais recente), em ordem cronológica."""
         try:
             with self._conexao() as conn:
-                row_sessao = conn.execute(
-                    "SELECT sessao FROM historico ORDER BY rowid DESC LIMIT 1"
-                ).fetchone()
-                if not row_sessao:
-                    return []
-                sessao = row_sessao[0]
+                if not sessao:
+                    row_sessao = conn.execute(
+                        "SELECT sessao FROM historico ORDER BY rowid DESC LIMIT 1"
+                    ).fetchone()
+                    if not row_sessao:
+                        return []
+                    sessao = row_sessao[0]
                 rows = conn.execute(
                     """SELECT sessao, ciclo, timestamp, nivel, temperatura,
                               bomba, aquecedor, ultimo_comando, alarmes
