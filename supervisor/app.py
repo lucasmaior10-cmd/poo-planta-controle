@@ -633,7 +633,15 @@ def main() -> None:
             )
 
         st.divider()
-        atualizar_auto = st.checkbox("🔄 Atualização automática (5s)", value=True)
+        atualizar_auto = st.checkbox("🔄 Atualização automática", value=True)
+        intervalo_leitura = st.number_input(
+            "Intervalo de leitura (s / ~ciclos)",
+            min_value=1,
+            max_value=60,
+            value=1,
+            step=1,
+            disabled=not atualizar_auto,
+        )
         if st.button("🔄 Atualizar agora"):
             st.rerun()
 
@@ -679,7 +687,7 @@ def main() -> None:
 
     with tab_mon:
         if atualizar_auto and hasattr(st, "fragment"):
-            st.fragment(run_every=5)(_ciclo_monitoramento)()
+            st.fragment(run_every=int(intervalo_leitura))(_ciclo_monitoramento)()
         else:
             _ciclo_monitoramento()
 
