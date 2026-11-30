@@ -18,6 +18,7 @@ from pathlib import Path
 _ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_ROOT))
 
+from supervisor.app import _validar_configuracao
 from supervisor.autenticacao import verificar_senha
 from supervisor.monitor_alarmes import MonitorAlarmes
 from supervisor.notificador_email import NotificadorEmail
@@ -301,6 +302,49 @@ class TestEventoAlarme(unittest.TestCase):
 
 
 # ===========================================================================
+# 6. Validação de Faixas e Alarmes (trava fora da faixa bang-bang)
+# ===========================================================================
+
+class TestValidacaoConfiguracao(unittest.TestCase):
+
+    def _alarmes_padrao(self) -> dict:
+        return {
+            "nivel_muito_baixo": {"habilitado": True, "limite": 15.0},
+            "nivel_muito_alto": {"habilitado": True, "limite": 85.0},
+            "temp_muito_baixa": {"habilitado": True, "limite": 15.0},
+            "temp_muito_alta": {"habilitado": True, "limite": 75.0},
+        }
+
+    def test_configuracao_padrao_valida(self):
+        erros = _validar_configuracao(40.0, 70.0, 30.0, 50.0, self._alarmes_padrao())
+        self.assertEqual(erros, [])
+
+    def test_rejeita_alarme_nivel_baixo_dentro_da_faixa(self):
+        alarmes = self._alarmes_padrao()
+        alarmes["nivel_muito_baixo"]["limite"] = 45.0
+        erros = _validar_configuracao(40.0, 70.0, 30.0, 50.0, alarmes)
+        self.assertTrue(erros)
+
+    def test_rejeita_alarme_nivel_alto_dentro_da_faixa(self):
+        alarmes = self._alarmes_padrao()
+        alarmes["nivel_muito_alto"]["limite"] = 70.0
+        erros = _validar_configuracao(40.0, 70.0, 30.0, 50.0, alarmes)
+        self.assertTrue(erros)
+
+    def test_rejeita_alarme_temp_baixa_dentro_da_faixa(self):
+        alarmes = self._alarmes_padrao()
+        alarmes["temp_muito_baixa"]["limite"] = 35.0
+        erros = _validar_configuracao(40.0, 70.0, 30.0, 50.0, alarmes)
+        self.assertTrue(erros)
+
+    def test_rejeita_alarme_temp_alta_dentro_da_faixa(self):
+        alarmes = self._alarmes_padrao()
+        alarmes["temp_muito_alta"]["limite"] = 50.0
+        erros = _validar_configuracao(40.0, 70.0, 30.0, 50.0, alarmes)
+        self.assertTrue(erros)
+
+
+# ===========================================================================
 # Runner
 # ===========================================================================
 
@@ -315,6 +359,7 @@ def suite(etapa: int):
         TestNotificadorTela,
         TestAutenticacao,
         TestEventoAlarme,
+        TestValidacaoConfiguracao,
     ]:
         s.addTests(loader.loadTestsFromTestCase(cls))
     return s

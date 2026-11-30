@@ -155,6 +155,24 @@ def _validar_configuracao(
         erros.append("Limite nivel_baixo deve ser menor que limite nivel_alto.")
     if ltb >= lta:
         erros.append("Limite temp_baixa deve ser menor que limite temp_alta.")
+
+    # Alarmes críticos não podem invadir a faixa de operação (bang-bang)
+    if lnb >= nivel_min:
+        erros.append(
+            f"Alarme 'Nível muito baixo' ({lnb:.1f}%) deve ser menor que o mínimo operacional ({nivel_min:.1f}%)."
+        )
+    if lna <= nivel_max:
+        erros.append(
+            f"Alarme 'Nível muito alto' ({lna:.1f}%) deve ser maior que o máximo operacional ({nivel_max:.1f}%)."
+        )
+    if ltb >= temp_min:
+        erros.append(
+            f"Alarme 'Temperatura muito baixa' ({ltb:.1f}°C) deve ser menor que o mínimo operacional ({temp_min:.1f}°C)."
+        )
+    if lta <= temp_max:
+        erros.append(
+            f"Alarme 'Temperatura muito alta' ({lta:.1f}°C) deve ser maior que o máximo operacional ({temp_max:.1f}°C)."
+        )
     return erros
 
 
