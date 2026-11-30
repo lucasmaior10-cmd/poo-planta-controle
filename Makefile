@@ -38,7 +38,7 @@ planta:
 	$(PYTHON) -m planta.simulador --dados dados
 
 controlador: build
-	./$(BUILD_DIR)/controlador --dados dados --uma-vez
+	./$(BUILD_DIR)/controlador --dados dados
 
 supervisor:
 	$(PYTHON) -m streamlit run supervisor/app.py --browser.gatherUsageStats=false
