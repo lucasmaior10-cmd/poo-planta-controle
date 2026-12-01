@@ -113,6 +113,9 @@ sem sobrescrever o snapshot válido anterior com dados inventados.
 O supervisor precisa mostrar a idade e a origem da aquisição. Um snapshot antigo
 continua legível após o encerramento de um processo; isso não é nova medição.
 Documente o limite de obsolescência escolhido, diferente do timeout de atuação.
+Na implementação final (v1), o limite de obsolescência adotado em `supervisor/app.py`
+é **`OBSOLESCENCIA_SEGUNDOS = 10.0` segundos** (diferente do timeout de 5 ciclos da planta),
+e o intervalo de leitura automática na interface é configurável de `1s` a `60s` (padrão `1s`).
 
 ## 5. Solicitação do operador recebida pelo controlador (Extensão)
 
@@ -145,8 +148,9 @@ Documente o limite de obsolescência escolhido, diferente do timeout de atuaçã
 ### Regras de integração e concorrência:
 1. **Fallback e Desacoplamento:** Caso `solicitacao_operador.json` não exista (como nos testes da CLI do Make com `--uma-vez`), o controlador opera de forma autônoma utilizando valores padrão seguros (nível entre 40% e 70%, temperatura entre 30°C e 50°C, estratégia `histerese` e alarmes ativos).
 2. **Aplicação Sincronizada:** Ao receber uma solicitação válida, ela só entra em vigor no cálculo da próxima leitura válida da planta. Não há recálculo retroativo com medições antigas.
-3. **Preservação de Estado:** Solicitações inválidas (ex.: campos ausentes, $min \ge max$, valores não finitos ou arquivo corrompido) são rejeitadas com diagnóstico, preservando integralmente a última configuração válida em vigor.
-4. **Escrita Atômica:** O supervisor grava o snapshot utilizando arquivo temporário e substituição (`os.replace`), garantindo que o controlador nunca leia um JSON truncado.
+3. **Preservação de Estado:** Solicitações inválidas (ex.: campos ausentes, $min \ge max$, alarmes críticos invadindo a faixa operacional, valores não finitos ou arquivo corrompido) são rejeitadas com diagnóstico, preservando integralmente a última configuração válida em vigor.
+4. **Trava de Segurança na IHM:** A interface supervisória (`_validar_configuracao` em `supervisor/app.py`) impede salvar limites de alarme dentro ou nas bordas da faixa operacional (`nivel_muito_baixo < nivel_min`, `nivel_muito_alto > nivel_max`, `temp_muito_baixa < temp_min`, `temp_muito_alta > temp_max`).
+5. **Escrita Atômica:** O supervisor grava o snapshot utilizando arquivo temporário e substituição (`os.replace`), garantindo que o controlador nunca leia um JSON truncado.
 
 ## 6. Escrita e concorrência
 

@@ -438,6 +438,7 @@ O desenvolvimento será guiado pelas branches e etapas do repositório:
 * **Etapa 01 (Aquisição C++):** Controlador lê `planta.json`, valida tipos/unidades, emite `telemetria.json` com lista de alarmes vazia e trata arquivos ausentes ou corrompidos. Testes autorais C++ cobrindo aquisição e validação.
 * **Etapa 02 (Controle, Strategy e Command em C++):** Implementação das classes de estratégia (`Strategy`), objetos de comando e confirmação (`Command`), alarmes e intertravamentos de segurança. Testes autorais C++ cobrindo decisões distintas e rearme de alarmes.
 * **Etapa 03 (Supervisório, Repository e Observer em Python):** Interface Streamlit completa, persistência SQLite (`Repository`), notificações de alarme por e-mail (`Observer`), exportação CSV e testes autorais Python (`tests/autorais_*.py`). Verificação de cobertura total via `make cobertura`.
+* **Etapa 04 (Entrega Final — `projeto/04-entrega`):** Consolidação da primeira versão final (`v1`): `make controlador` configurado em modo contínuo para execução integrada; seletor configurável do intervalo de leitura (`1s` a `60s`, padrão `1s`) no Supervisório; trava de validação impedindo alarmes críticos dentro da faixa operacional; `Makefile` com detecção automática de `.venv/bin/python`; e documentação final atualizada.
 
 ---
 

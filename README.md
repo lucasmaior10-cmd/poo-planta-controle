@@ -31,7 +31,48 @@ Não há algoritmo automático de controle fornecido. Tanque, nível e temperatu
 são um ponto de partida; outro contexto pode ser escolhido e documentado.
 O enunciado e os critérios de avaliação são distribuídos separadamente pelo docente.
 
-## 2. Fork e requisitos
+## 2. Requisitos, Dependências e Execução Rápida (v1 Final)
+
+Para compilar, executar o Supervisório e rodar todos os testes e relatórios de cobertura, é **obrigatório** ter:
+- **Compilador C++17 (`g++`)** e **GNU Make** (Linux ou WSL Ubuntu).
+- **Python 3.12+** com as extensões listadas em [`requirements-dev.txt`](requirements-dev.txt) (`streamlit`, `coverage`, `gcovr`, além das dependências transitivas como `pandas`).
+
+### Instalação das dependências Python (`.venv`)
+
+Na raiz do projeto, crie o ambiente virtual e instale **todas** as dependências de `requirements-dev.txt`:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+```
+
+> **Dica (Ubuntu/WSL sem `pip` ou `venv` pré-instalado):** caso `python3 -m venv` falhe por falta de pacote no sistema, você pode usar o `uv` sem precisar de `sudo`:
+> ```bash
+> curl -LsSf https://astral.sh/uv/install.sh | sh
+> ~/.local/bin/uv venv .venv
+> ~/.local/bin/uv pip install --python .venv/bin/python -r requirements-dev.txt
+> ```
+
+O [`Makefile`](Makefile) detecta automaticamente `.venv/bin/python` quando a pasta `.venv` existe.
+
+### Como executar o sistema completo (3 terminais)
+
+```bash
+make planta        # Terminal 1: simulador da planta física
+make controlador   # Terminal 2: controlador C++ em modo contínuo
+make supervisor    # Terminal 3: interface Streamlit (abre http://localhost:8501)
+```
+
+### Como validar testes e cobertura
+
+```bash
+make test ETAPA=03       # Executa todos os testes C++ e Python (48 testes)
+make cobertura ETAPA=03  # Gera relatórios HTML em build/relatorios/
+```
+
+---
+
+### Fork e requisitos originais
 
 Use Python 3.12+, compilador C++17 e GNU Make (Linux, WSL ou ambiente equivalente).
 Primeiro faça fork pela interface do GitHub. Substitua `SEU_USUARIO` abaixo:
