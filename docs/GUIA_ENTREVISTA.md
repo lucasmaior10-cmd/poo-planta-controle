@@ -249,3 +249,80 @@ Acompanhe o caminho de um dado em um ciclo real de operação de 1 segundo:
 ### P8: *"Se a diretoria da fábrica pedir amanhã para implementar uma terceira estratégia (ex.: controle PID) e enviar notificações por Telegram, quantos arquivos existentes você precisa alterar?"*
 > **Resposta de Ouro:**
 > *"Nenhum arquivo de lógica existente precisará ser modificado, respeitando rigorosamente o Princípio Aberto/Fechado (OCP). Para o controle PID, basta criar `estrategia_pid.hpp/.cpp` implementando a interface `IEstrategiaControle`. Para o Telegram, basta criar `notificador_telegram.py` implementando `IAlarmeObserver` e registrá-lo com `monitor.registrar_observador()`. Apenas o ponto de instanciação/fábrica reconhece as novas classes; o orquestrador, o loop de controle e a tela permanecem 100% intactos."*
+
+---
+
+## 6. Guia Rápido Arquivo por Arquivo (`controlador/` e `supervisor/`)
+
+Para consulta rápida durante a apresentação, veja o papel exato de cada arquivo a partir das entregas 02–04:
+
+### `controlador/` (C++17)
+| Arquivo(s) | O que faz |
+|---|---|
+| `controlador/main.cpp` | Ponto de entrada CLI: lê argumentos (`--dados`, `--uma-vez`, `--intervalo`, `--ajuda`) e executa `ControladorProcesso` em ciclo único ou contínuo. |
+| `controlador/third_party/nlohmann/json.hpp` | Biblioteca externa *header-only* embutida no projeto para fazer parse e serialização JSON em C++. |
+| `controlador/dominio/medicao.hpp/.cpp` | Objeto de valor que valida medições numéricas finitas em `[0.0, 100.0]`. |
+| `controlador/dominio/atuacao.hpp/.cpp` | Objeto de valor que valida percentuais de `bomba` e `aquecedor` em `[0.0, 100.0]` e serializa/desserializa JSON. |
+| `controlador/dominio/alarme.hpp/.cpp` | Entidade de domínio que representa um alarme (`codigo`, `mensagem`, `severidade`) e converte para JSON. |
+| `controlador/dominio/aquisicao.hpp/.cpp` | Lê e valida estritamente `dados/planta.json` (versão 1, sessão, ciclo positivo, tags `LT-01`/`TT-01`, unidades e limites). |
+| `controlador/dominio/telemetria.hpp/.cpp` | Agrega a `Aquisicao` validada e os `Alarme`s ativos para gerar `dados/telemetria.json`. |
+| `controlador/estrategias/configuracao_controle.hpp` | Structs `ConfiguracaoControle` (faixas mín/máx) e `DecisaoAtuacao` (saída `bomba`/`aquecedor`). |
+| `controlador/estrategias/i_estrategia_controle.hpp` | Interface do padrão **Strategy** (`nome()`, `calcular()`, `resetar()`). |
+| `controlador/estrategias/estrategia_histerese.hpp/.cpp` | Estratégia A (*bang-bang*): liga em 100% abaixo da faixa, desliga em 0% acima e preserva estado na banda morta. |
+| `controlador/estrategias/estrategia_modulada.hpp/.cpp` | Estratégia B (proporcional): calcula potência contínua proporcional ao erro em relação ao centro da faixa (equilíbrio da bomba em `33.3%`). |
+| `controlador/comandos/i_comando.hpp` | Interface do padrão **Command** (`id()`, `sessao()`, `foiConfirmado()`, `gerarJson()`). |
+| `controlador/comandos/comando_atuacao.hpp/.cpp` | Comando normal de atuação com `id` incremental positivo e serialização para `comando_planta.json`. |
+| `controlador/comandos/comando_seguranca.hpp/.cpp` | Comando prioritário de intertravamento emitido pelo `GerenciadorSeguranca`. |
+| `controlador/servicos/gerenciador_seguranca.hpp/.cpp` | Avalia os 4 alarmes críticos com histerese de rearme e gera `ComandoSeguranca` nos intertravamentos. |
+| `controlador/servicos/validador_solicitacao.hpp/.cpp` | Lê e valida `dados/solicitacao_operador.json`, mantendo a configuração anterior se o arquivo faltar ou for inválido. |
+| `controlador/servicos/publicador_json.hpp/.cpp` | Grava arquivos JSON de forma atômica (escreve em `.tmp` e renomeia). |
+| `controlador/servicos/controlador_processo.hpp/.cpp` | Orquestrador principal: controla sessão, idempotência por ciclo, hierarquia de decisão e publicação atômica. |
+
+### `supervisor/` (Python / Streamlit)
+| Arquivo | O que faz |
+|---|---|
+| `supervisor/__init__.py` | Marca `supervisor` como pacote Python importável pelos testes e pelo Streamlit. |
+| `supervisor/autenticacao.py` | Valida a senha administrativa (`adm123`) para liberar ajustes críticos no painel Admin. |
+| `supervisor/repositorio_historico.py` | Padrão **Repository**: persiste ciclos no SQLite (`dados/historico.db`) sem duplicar `(sessao, ciclo)` e exporta CSV formatado para Excel (`;` e `utf-8-sig`). |
+| `supervisor/observador_base.py` | Define `EventoAlarme` e a interface abstrata `IAlarmeObserver` do padrão **Observer**. |
+| `supervisor/monitor_alarmes.py` | *Subject* do **Observer**: compara alarmes entre ciclos e notifica apenas nas transições (ativação e normalização). |
+| `supervisor/notificador_tela.py` | Observador concreto que mantém um buffer circular dos últimos eventos de alarme para exibição na tela. |
+| `supervisor/notificador_email.py` | Observador concreto que envia alertas por e-mail via SMTP (TLS 587 / SSL 465) ou grava log no modo Mock (`dados/notificacoes_email.log`). |
+| `supervisor/app.py` | Interface Streamlit completa: coletor em segundo plano (`0,4s`), métricas, idade da medição (`OBSOLESCENCIA_SEGUNDOS = 10.0`), gráficos, trava de validação de alarmes, painel admin e simulador de alarmes em memória. |
+
+---
+
+## 7. Perguntas Técnicas Adicionais (Dúvidas Reais da Implementação Final)
+
+### P9: *"Por que a temperatura da planta não passa de ~57.5°C mesmo com o aquecedor em 100%? Vocês deveriam ter alterado a física?"*
+> **Resposta:** *"Não devemos alterar `planta/simulador.py`, pois ele é o simulador de referência do docente e os testes de `test_planta.py` validam exatamente essa equação. Na fórmula da planta (`delta_temp = 1.5 * aquecedor/100 - 0.04 * (T - 20)`), com aquecedor em 100% o ganho é `+1.5°C`/ciclo e a perda passiva é `4%` da diferença para `20°C`. O equilíbrio térmico ocorre em `20 + 1.5/0.04 = 57.5°C`. Como nossa faixa operacional padrão é `30°C` a `50°C`, o controle opera normalmente, e o alarme de `75°C` é validado nos testes unitários C++ (`autorais_seguranca.cpp`) ou ajustando o limite na aba Administração."*
+
+---
+
+### P10: *"O controlador e o supervisório funcionam se colocarmos outra planta (outro líquido ou outro tanque)?"*
+> **Resposta:** *"Sim, desde que a nova planta respeite o mesmo contrato JSON (`docs/CONTRATO.md`: tags `LT-01`/`TT-01`, unidades `%`/`C`, valores em `[0, 100]`, `versao: 1`, `sessao`, `ciclo` e `ultimo_comando`). Como Controlador e Supervisório não conhecem as equações da planta, a troca é transparente. A Estratégia A (`Histerese`) é totalmente agnóstica à física; já a Estratégia B (`Modulada`) tem o ponto de equilíbrio `33.3%` calibrado para este tanque, mas se outra planta precisar de outra sintonia ou PID, basta implementar uma nova classe `IEstrategiaControle`."*
+
+---
+
+### P11: *"Por que separar cada classe C++ em `.hpp` e `.cpp` em vez de um único arquivo, e o que é `third_party/nlohmann`?"*
+> **Resposta:** *"Separar interface (`.hpp`) e implementação (`.cpp`) evita violação da Regra de Definição Única (ODR — erros de símbolo duplicado ao incluir em múltiplos arquivos), acelera a compilação incremental (alterar um `.cpp` não recompila tudo) e reforça o encapsulamento. Já `controlador/third_party/nlohmann/json.hpp` é a biblioteca externa padrão da indústria para JSON em C++ (*header-only*), mantida isolada em `third_party/` para não se misturar ao código autoral nem inflar métricas de cobertura."*
+
+---
+
+### P12: *"Por que o histórico no Supervisório podia pular ciclos quando a tela atualizava a cada 5 segundos, e como isso foi tratado?"*
+> **Resposta:** *"Porque `telemetria.json` é um snapshot (sobrescrito a cada 1s pela planta/controlador). Conforme o `CONTRATO.md`, um leitor mais lento que o produtor perde ciclos intermediários. Para resolver isso na entrega final mantendo a tela leve, o `supervisor/app.py` roda um coletor em segundo plano a cada `0,4s` (`_iniciar_coletor_background` com `@st.cache_resource`) persistindo no SQLite, enquanto o usuário escolhe livremente na barra lateral o intervalo visual de atualização da tela (`1s` a `120s`)."*
+
+---
+
+### P13: *"Por que há uma trava no Supervisório impedindo colocar alarmes críticos dentro da faixa operacional?"*
+> **Resposta:** *"Se um alarme crítico (ex.: `nivel_muito_baixo = 45%`) ficasse acima do mínimo operacional (`40%`), o controlador entraria em conflito: dentro da faixa normal de operação o `GerenciadorSeguranca` já dispararia intertravamento, atropelando a estratégia configurada. Por isso `_validar_configuracao` bloqueia qualquer limite de alarme dentro ou nas bordas da faixa operacional (`nivel_muito_baixo < nivel_min`, `nivel_muito_alto > nivel_max`, `temp_muito_baixa < temp_min`, `temp_muito_alta > temp_max`)."*
+
+---
+
+### P14: *"Qual a diferença prática entre `make test ETAPA=00..03` e `make cobertura`?"*
+> **Resposta:** *"O `make test` é cumulativo: valida a compilação C++, os contratos fornecidos (`test_planta.py`, `test_controlador.py`, `test_supervisor.py`) e todos os testes autorais (`autorais_*.cpp` e `autorais_supervisorio.py`). Já o `make cobertura` recompila o C++ com `--coverage`, executa os mesmos testes e gera relatórios HTML em `build/relatorios/cpp/` (`gcovr`) e `build/relatorios/python/` (`coverage`), mostrando exatamente quais linhas e ramificações foram ou não exercitadas."*
+
+---
+
+### P15: *"Por que a pasta `.venv/` não vai para o GitHub e por que o CSV exportado usa `;` e `utf-8-sig`?"*
+> **Resposta:** *"A `.venv/` tem ~438 MB e contém binários e links simbólicos específicos do sistema/Python local, sendo ignorada pelo `.gitignore`; quem clona o projeto instala tudo via `requirements-dev.txt` (e o `Makefile` detecta `.venv/bin/python` automaticamente). Já o CSV em `RepositorioHistorico::exportar_csv_bytes()` usa separador `;` e codificação `utf-8-sig` (BOM) para que o Excel em português no Windows separe todas as colunas e exiba acentuação corretamente ao abrir o arquivo."*

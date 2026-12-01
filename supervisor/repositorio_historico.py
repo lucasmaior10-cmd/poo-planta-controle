@@ -172,20 +172,37 @@ class RepositorioHistorico:
             return []
 
     def exportar_csv_bytes(self) -> bytes:
-        """Gera os bytes de um CSV a partir de toda a tabela historico."""
+        """Gera os bytes de um CSV formatado para Excel (separador ';' e UTF-8 BOM)."""
         registros = self.obter_ultimos(limite=10000)
         buf = io.StringIO()
-        writer = csv.writer(buf)
+        writer = csv.writer(buf, delimiter=";", lineterminator="\n")
         writer.writerow([
-            "sessao", "ciclo", "timestamp", "nivel", "temperatura",
-            "bomba", "aquecedor", "ultimo_comando", "alarmes",
+            "sessao", "ciclo", "timestamp", "nivel (%)", "temperatura (C)",
+            "bomba (%)", "aquecedor (%)", "ultimo_comando", "alarmes",
         ])
         for r in registros:
+            alarmes_fmt = "Nenhum"
+            try:
+                lista = json.loads(r.alarmes) if r.alarmes else []
+                if lista:
+                    alarmes_fmt = " | ".join(
+                        f"{a.get('codigo', '')} ({a.get('severidade', '')})"
+                        for a in lista
+                    )
+            except (TypeError, ValueError):
+                alarmes_fmt = r.alarmes or "Nenhum"
             writer.writerow([
-                r.sessao, r.ciclo, r.timestamp, r.nivel, r.temperatura,
-                r.bomba, r.aquecedor, r.ultimo_comando, r.alarmes,
+                r.sessao,
+                r.ciclo,
+                r.timestamp,
+                f"{r.nivel:.2f}",
+                f"{r.temperatura:.2f}",
+                f"{r.bomba:.2f}",
+                f"{r.aquecedor:.2f}",
+                r.ultimo_comando,
+                alarmes_fmt,
             ])
-        return buf.getvalue().encode("utf-8")
+        return buf.getvalue().encode("utf-8-sig")
 
     # ------------------------------------------------------------------
     # Interno

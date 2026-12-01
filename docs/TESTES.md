@@ -142,6 +142,40 @@ Se os testes falharem, os relatórios disponíveis ainda ajudam o diagnóstico,
 mas não transformam a execução em aprovada. Não há percentual mínimo automático:
 a revisão considera relevância dos casos, resultado verificado e lacunas explicadas.
 
+## 7. Testes Autorais Implementados pela Equipe
+
+Além dos testes fornecidos (`tests/test_planta.py`, `tests/test_controlador.py` e `tests/test_supervisor.py`), a equipe implementou uma suíte própria cobrindo todas as classes de domínio, padrões de projeto e regras de negócio do Controlador (C++) e do Supervisório (Python).
+
+### 7.1. Testes Autorais C++ (`tests/cpp/`)
+
+| Arquivo | Executável gerado | O que valida |
+|---|---|---|
+| `tests/cpp/autorais_medicao.cpp` | `build/autorais/autorais_medicao` | Fronteiras `[0, 100]`, rejeição de valores negativos/`>100`/`NaN`/infinito e preservação de estado em `Medicao`, `Atuacao` e `Alarme`. |
+| `tests/cpp/autorais_aquisicao.cpp` | `build/autorais/autorais_aquisicao` | Parsing e validação estrita de `planta.json`, rejeição de contratos inválidos, montagem de `Telemetria` e escrita atômica em `PublicadorJson`. |
+| `tests/cpp/autorais_estrategias.cpp` | `build/autorais/autorais_estrategias` | Comportamento da `EstrategiaFaixaHisterese` (liga/desliga e banda morta), `EstrategiaProporcionalModulada` (modulação contínua), `resetar()` e polimorfismo via `IEstrategiaControle`. |
+| `tests/cpp/autorais_comandos.cpp` | `build/autorais/autorais_comandos` | `ComandoAtuacao` e `ComandoSeguranca` (`IComando`), rejeição de ID `<= 0`, confirmação via `foiConfirmado(ultimo_comando)`, idempotência e JSON de saída. |
+| `tests/cpp/autorais_seguranca.cpp` | `build/autorais/autorais_seguranca` | Disparo e histerese de rearme dos 4 alarmes críticos (`NIVEL_MUITO_BAIXO`, `NIVEL_MUITO_ALTO`, `TEMP_MUITO_BAIXA`, `TEMP_MUITO_ALTA`), intertravamentos prioritários e `resetar()`. |
+
+### 7.2. Testes Autorais Python (`tests/autorais_supervisorio.py`)
+
+O arquivo `tests/autorais_supervisorio.py` reúne **29 casos de teste** divididos em 6 classes `unittest.TestCase`:
+
+- **`TestRepositorioHistorico` (9 casos):** inserção e leitura em SQLite, deduplicação por `PRIMARY KEY (sessao, ciclo)` + `INSERT OR IGNORE` (100 repetições = 1 registro), sessões distintas, ordenação cronológica com limite, tratamento de registro inválido/`None` e exportação CSV.
+- **`TestObserverAlarmes` (6 casos):** disparo único na borda de subida, proteção anti-spam em múltiplos ciclos ativos, notificação de normalização na borda de descida, múltiplos alarmes simultâneos, silêncio sem alarmes e `resetar()`.
+- **`TestNotificadorTela` (3 casos):** acúmulo de eventos, limite do buffer circular (`maxlen`) e `limpar()`.
+- **`TestAutenticacao` (3 casos):** validação da senha administrativa (`adm123`), rejeição de senhas incorretas e sensibilidade a maiúsculas/minúsculas.
+- **`TestEventoAlarme` (3 casos):** helpers `eh_ativacao()`, `eh_normalizacao()` e formato UTC automático do timestamp.
+- **`TestValidacaoConfiguracao` (5 casos):** aceitação da configuração padrão e bloqueio dos 4 alarmes críticos quando configurados dentro ou nas bordas da faixa operacional (`_validar_configuracao`).
+
+### 7.3. Execução da Suíte Completa
+
+O `Makefile` detecta `.venv/bin/python` automaticamente quando o ambiente virtual está configurado. Para rodar todos os **48 testes** (5 binários C++ + 29 casos autorais Python + testes fornecidos) e gerar a cobertura:
+
+```bash
+make test ETAPA=03
+make cobertura ETAPA=03
+```
+
 ## Referências
 
 - [Python — unittest](https://docs.python.org/3/library/unittest.html)
